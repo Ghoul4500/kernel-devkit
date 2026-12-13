@@ -1,0 +1,42 @@
+---
+version: 2
+updates:
+  - package-ecosystem: "nix"
+    directory: "/nix"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+      exclude:
+        - "nixpkgs"
+    groups:
+      nix-dependencies:
+        patterns:
+          - "*"
+  - package-ecosystem: "rust-toolchain"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # longer than the nix cooldown, so rust-overlay knows the new release first
+    cooldown:
+      default-days: 14
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      cargo-dependencies:
+        patterns:
+          - "*"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      actions-dependencies:
+        patterns:
+          - "*"
