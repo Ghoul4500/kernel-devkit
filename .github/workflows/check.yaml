@@ -1,0 +1,52 @@
+---
+name: Checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  extra_nix_config: |
+    experimental-features = nix-command flakes
+    keep-env-derivations = true
+    keep-outputs = true
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write  # Required by the nix cache to be uploaded
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877  # v32.1.0
+        with:
+          extra_nix_config: |
+            ${{ env.extra_nix_config }}
+      - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569  # v7.0.2
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('nix/flake.lock', 'rust-toolchain.toml') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+          purge: true
+          purge-prefixes: nix-${{ runner.os }}-
+          purge-primary-key: never
+          gc-max-store-size-linux: 8G
+      - name: Flake check
+        run: nix flake check ./nix
+      - name: Format
+        run: nix develop ./nix#devkit -c cargo fmt --check
+      - name: Clippy
+        run: nix develop ./nix#devkit -c cargo clippy --locked -- -D warnings
+      - name: Build
+        run: nix develop ./nix#devkit -c cargo build --locked
